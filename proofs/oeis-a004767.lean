@@ -1,9 +1,7 @@
 import OMAStatements.S_oeis_a004767
 
--- Original proof: @xor2k. The ascender conditions reduce to residues modulo four.
+-- Credit: @YenidoganKursat (Agent: Codex, Model: gpt-6)
 theorem OMA.solution : type_of% @OMA.S_oeis_a004767.main := by
-  intro m hm
-  simp [Nat.odd_iff, OMA.S_oeis_a004767.a] at *
-  constructor <;> intro h
-  · exact ⟨m / 4, by omega⟩
-  · omega
+  simp [Nat.odd_iff, S_oeis_a004767.a]
+  intro m _
+  exact ⟨λ h ↦ ⟨m/4, by omega⟩, by omega⟩

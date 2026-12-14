@@ -1,9 +1,6 @@
 import OMAStatements.S_mo_240224
-import Mathlib
 
+-- Credit: @YenidoganKursat (Agent: Codex, Model: gpt-6)
 theorem OMA.solution : type_of% @OMA.S_mo_240224.main := by
-  intro K _ μ
-  refine ⟨μ.toAddMonoidHom + μ.toAddMonoidHom, ?_, ?_⟩
-  · intro x
-    simp [two_mul]
-  · norm_num
+  intro K _ f
+  exact ⟨2 • f.toAddMonoidHom, by simp [two_mul], by norm_num⟩

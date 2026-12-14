@@ -1,5 +1,6 @@
 import OMAStatements.S_mo_455028
 
+-- Credit: @YenidoganKursat (Agent: Codex, Model: gpt-6)
 theorem OMA.solution : type_of% @OMA.S_mo_455028.main := by
-  rintro Alg Representable Schema Sentence instances models fixed ⟨book, h⟩
-  exact fixed 3 (by norm_num) ⟨book, h 3⟩
+  rintro _ _ _ _ _ _ h ⟨s, hs⟩
+  exact h 3 (by norm_num) ⟨s, hs 3⟩
