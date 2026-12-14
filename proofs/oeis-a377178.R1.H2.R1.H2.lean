@@ -10,15 +10,16 @@ namespace ShortOrderProduct
 open Filter Finset Real
 
 private def exceptions (N : ℕ) : Set ℕ :=
-  {p : ℕ | p ≤ N ∧ p.Prime ∧ ∃ j : ℕ, 0 < j ∧ j ^ 3 < N ∧
+  {p : ℕ | p ≤ N ∧ p.Prime ∧ ∃ j : ℕ, 0 < j ∧ j ≤ N ∧ (j : ℝ) * Real.log N ≤ Real.sqrt N ∧
     (9 : ZMod p) ^ j = (2 : ZMod p) ^ j}
 
 /-- The product contains every exceptional prime and is at most 2^(4K^2). -/
 private theorem count_bound (N : ℕ) :
-    ∃ K : ℕ, K ^ 3 ≤ N ∧ (exceptions N).ncard ≤ 4 * K ^ 2 := by
-  let K := Nat.findGreatest (fun t => t ^ 3 ≤ N) N
-  have hK : K ^ 3 ≤ N := Nat.findGreatest_spec (P := fun t => t ^ 3 ≤ N) (Nat.zero_le N)
-    (show (0 : ℕ) ^ 3 ≤ N by simp)
+    ∃ K : ℕ, (K : ℝ) * log N ≤ Real.sqrt N ∧ (exceptions N).ncard ≤ 4 * K ^ 2 := by
+  classical
+  let K := Nat.findGreatest (fun t : ℕ => (t : ℝ) * log N ≤ Real.sqrt N) N
+  have hK : (K : ℝ) * log N ≤ Real.sqrt N := Nat.findGreatest_spec (P := fun t : ℕ => (t : ℝ) * log N ≤ Real.sqrt N) (Nat.zero_le N)
+    (by simp [Real.sqrt_nonneg])
   let P := ∏ j ∈ Icc 1 K, (9 ^ j - 2 ^ j : ℕ)
   have hP : 0 < P := by
     refine Finset.prod_pos ?_
@@ -27,9 +28,8 @@ private theorem count_bound (N : ℕ) :
       have := (mem_Icc.mp hj).1
       omega))
   have hsub : exceptions N ⊆ (P.primeFactors : Set ℕ) := by
-    rintro p ⟨_, hp, j, hj, hjN, he⟩
-    have hj' : j ≤ N := (Nat.le_self_pow (by decide : 3 ≠ 0) j).trans hjN.le
-    have hjK : j ≤ K := Nat.le_findGreatest (P := fun t => t ^ 3 ≤ N) hj' hjN.le
+    rintro p ⟨_, hp, j, hj, hj', hjN, he⟩
+    have hjK : j ≤ K := Nat.le_findGreatest (P := fun t : ℕ => (t : ℝ) * log N ≤ Real.sqrt N) hj' hjN
     have hm : 2 ^ j ≡ 9 ^ j [MOD p] := by
       apply (ZMod.natCast_eq_natCast_iff _ _ _).mp
       simpa only [Nat.cast_pow, Nat.cast_ofNat] using he.symm
@@ -77,31 +77,31 @@ theorem density : ∀ ε : ℝ, 0 < ε → ∀ᶠ N : ℕ in atTop,
   intro ε hε
   have h2 : 0 < log 2 := log_pos (by norm_num)
   filter_upwards [prime_lower, eventually_ge_atTop 2,
-    log_bound (r := 1/3) (c := ε * log 2 / 8) (by norm_num) (by positivity)] with n hp hn hl
+    (Real.tendsto_log_atTop.comp tendsto_natCast_atTop_atTop).eventually
+      (eventually_ge_atTop (2 * 4 / (ε * log 2)))] with n hp hn hl
   have hlog : 0 < log n := log_pos (by exact_mod_cast hn)
   have hn0 : (0 : ℝ) < n := by exact_mod_cast (show 0 < n by omega)
   have hpi : 0 < (n.primeCounting : ℝ) :=
     pos_of_mul_pos_left (lt_of_lt_of_le (by positivity) hp) hlog.le
   obtain ⟨K, hK, hc⟩ := count_bound n
-  have hK' : (K : ℝ) ^ 2 ≤ (n : ℝ) ^ ((2:ℝ) / 3) := by
-    have h := Real.rpow_le_rpow (by positivity : 0 ≤ (K : ℝ) ^ 3)
-      (by exact_mod_cast hK : (K : ℝ) ^ 3 ≤ n) (by norm_num : (0:ℝ) ≤ 2 / 3)
-    rw [← Real.rpow_natCast_mul (Nat.cast_nonneg _), show (↑(3 : ℕ) : ℝ) * (2 / 3) =
-      (↑(2 : ℕ) : ℝ) by norm_num, Real.rpow_natCast] at h
-    exact h
-  have hc' : ((exceptions n).ncard : ℝ) ≤ 4 * (n : ℝ) ^ ((2:ℝ) / 3) :=
-    (show ((exceptions n).ncard : ℝ) ≤ 4 * (K : ℝ)^2 by exact_mod_cast hc).trans
-      (mul_le_mul_of_nonneg_left hK' (by norm_num))
+  have hK' : (K : ℝ) ^ 2 * (log n) ^ 2 ≤ n := by
+    rw [← mul_pow]
+    exact (pow_le_pow_left₀ (by positivity) hK 2).trans (Real.sq_sqrt hn0.le).le
+  have hA : 2 * 4 ≤ log n * (ε * log 2) :=
+    (div_le_iff₀ (by positivity : 0 < ε * log 2)).mp hl
+  have hc' : ((exceptions n).ncard : ℝ) ≤ 4 * (K : ℝ) ^ 2 := by exact_mod_cast hc
   apply (div_le_iff₀ hpi).mpr
-  apply le_of_mul_le_mul_right _ hlog
+  apply le_of_mul_le_mul_right _ (pow_pos hlog 2)
   calc
-    _ ≤ 4 * (n : ℝ) ^ ((2:ℝ) / 3) * (ε * log 2 / 8 * (n : ℝ) ^ ((1:ℝ)/3)) :=
-      mul_le_mul hc' hl hlog.le (by positivity)
-    _ = ε * ((n : ℝ) * log 2 / 2) := by
-      have hpow : (n : ℝ) ^ ((2:ℝ)/3) * (n : ℝ) ^ ((1:ℝ)/3) = n := by
-        rw [← Real.rpow_add hn0]; norm_num
-      linear_combination ε * log 2 / 2 * hpow
-    _ ≤ _ := by rw [mul_assoc ε]; exact mul_le_mul_of_nonneg_left hp hε.le
+    _ ≤ 4 * ((K : ℝ) ^ 2 * log n ^ 2) := by
+      rw [← mul_assoc]
+      exact mul_le_mul_of_nonneg_right hc' (by positivity)
+    _ ≤ 4 * (n : ℝ) := mul_le_mul_of_nonneg_left hK' (by positivity)
+    _ ≤ ε * ((n : ℝ) * log 2 / 2) * log n := by
+      linear_combination (n : ℝ) / 2 * hA
+    _ ≤ ε * ((n.primeCounting : ℝ) * log n) * log n :=
+      mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left hp hε.le) hlog.le
+    _ = _ := by ring
 
 end ShortOrderProduct
 

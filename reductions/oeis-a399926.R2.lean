@@ -261,7 +261,7 @@ def H1 : Prop :=
         (∏ q ∈ (Finset.range (B + n + 1)).filter Nat.Prime, (1 - 1 / ((q : ℝ) * ((q : ℝ) - 1))))))
 
 /-- Among survivors, only residual primes above the cutoff and satisfying
-q³ ≤ N² still require an estimate. The remaining range has density zero. -/
+q ≤ √N log N still require an estimate. The remaining range has density zero. -/
 def H2 : Prop :=
   ∀ (c : ℤ) (b n m : ℕ),
     Squarefree c → c ≠ 1 → 0 < b → 0 < n →
@@ -274,13 +274,13 @@ def H2 : Prop :=
       (Set.ncard {p : ℕ | p.Prime ∧ p ≤ N ∧ p ≡ m [MOD n] ∧
       orderOf (g : ZMod p) ∣ p - 1 ∧
       (∀ q ≤ B + n, Nat.Prime q → ¬ q ∣ (p - 1) / orderOf (g : ZMod p)) ∧
-      ∃ q : ℕ, q.Prime ∧ B + n < q ∧ q ^ 3 ≤ N ^ 2 ∧ q ∣ (p - 1) / orderOf (g : ZMod p)} : ℝ) / Nat.primeCounting N ≤ ε
+      ∃ q : ℕ, q.Prime ∧ B + n < q ∧ (q : ℝ) ≤ Real.sqrt N * Real.log N ∧ q ∣ (p - 1) / orderOf (g : ZMod p)} : ℝ) / Nat.primeCounting N ≤ ε
 
 /-
 ## The large residual primes
 
 For numerator a and denominator d we square both sides before counting.
-This removes the sign of a. A residual prime q with q³ > N²
+This removes the sign of a. A residual prime q with q > √N log N
 forces a short order j, so p divides |a|^(2j) − d^(2j).
 -/
 namespace ShortOrderProduct
@@ -288,15 +288,16 @@ namespace ShortOrderProduct
 open Filter Finset Real
 
 private def exceptions (A D N : ℕ) : Set ℕ :=
-  {p : ℕ | p ≤ N ∧ p.Prime ∧ ∃ j : ℕ, 0 < j ∧ j ^ 3 < N ∧
+  {p : ℕ | p ≤ N ∧ p.Prime ∧ ∃ j : ℕ, 0 < j ∧ j ≤ N ∧ (j : ℝ) * Real.log N ≤ Real.sqrt N ∧
     (A : ZMod p) ^ j = (D : ZMod p) ^ j}
 
 /-- The product contains every exceptional prime and is at most 2^(AK^2). -/
 private theorem count_bound {A D : ℕ} (hAD : D < A) (N : ℕ) :
-    ∃ K : ℕ, K ^ 3 ≤ N ∧ (exceptions A D N).ncard ≤ A * K ^ 2 := by
-  let K := Nat.findGreatest (fun t => t ^ 3 ≤ N) N
-  have hK : K ^ 3 ≤ N := Nat.findGreatest_spec (P := fun t => t ^ 3 ≤ N) (Nat.zero_le N)
-    (show (0 : ℕ) ^ 3 ≤ N by simp)
+    ∃ K : ℕ, (K : ℝ) * log N ≤ Real.sqrt N ∧ (exceptions A D N).ncard ≤ A * K ^ 2 := by
+  classical
+  let K := Nat.findGreatest (fun t : ℕ => (t : ℝ) * log N ≤ Real.sqrt N) N
+  have hK : (K : ℝ) * log N ≤ Real.sqrt N := Nat.findGreatest_spec (P := fun t : ℕ => (t : ℝ) * log N ≤ Real.sqrt N) (Nat.zero_le N)
+    (by simp [Real.sqrt_nonneg])
   let P := ∏ j ∈ Icc 1 K, (A ^ j - D ^ j : ℕ)
   have hP : 0 < P := by
     refine Finset.prod_pos ?_
@@ -305,9 +306,8 @@ private theorem count_bound {A D : ℕ} (hAD : D < A) (N : ℕ) :
       have := (mem_Icc.mp hj).1
       omega))
   have hsub : exceptions A D N ⊆ (P.primeFactors : Set ℕ) := by
-    rintro p ⟨_, hp, j, hj, hjN, he⟩
-    have hj' : j ≤ N := (Nat.le_self_pow (by decide : 3 ≠ 0) j).trans hjN.le
-    have hjK : j ≤ K := Nat.le_findGreatest (P := fun t => t ^ 3 ≤ N) hj' hjN.le
+    rintro p ⟨_, hp, j, hj, hj', hjN, he⟩
+    have hjK : j ≤ K := Nat.le_findGreatest (P := fun t : ℕ => (t : ℝ) * log N ≤ Real.sqrt N) hj' hjN
     have hm : D ^ j ≡ A ^ j [MOD p] := by
       apply (ZMod.natCast_eq_natCast_iff _ _ _).mp
       simpa only [Nat.cast_pow] using he.symm
@@ -356,49 +356,46 @@ theorem density {A D : ℕ} (hAD : D < A) : ∀ ε : ℝ, 0 < ε → ∀ᶠ N : 
   have ha : 0 < (A : ℝ) := by exact_mod_cast (by omega : 0 < A)
   have h2 : 0 < log 2 := log_pos (by norm_num)
   filter_upwards [prime_lower, eventually_ge_atTop 2,
-    log_bound (r := 1/3) (c := ε * log 2 / (2 * A)) (by norm_num) (by positivity)] with n hp hn hl
+    (Real.tendsto_log_atTop.comp tendsto_natCast_atTop_atTop).eventually
+      (eventually_ge_atTop (2 * (A : ℝ) / (ε * log 2)))] with n hp hn hl
   have hlog : 0 < log n := log_pos (by exact_mod_cast hn)
   have hn0 : (0 : ℝ) < n := by exact_mod_cast (show 0 < n by omega)
   have hpi : 0 < (n.primeCounting : ℝ) :=
     pos_of_mul_pos_left (lt_of_lt_of_le (by positivity) hp) hlog.le
   obtain ⟨K, hK, hc⟩ := count_bound hAD n
-  have hK' : (K : ℝ) ^ 2 ≤ (n : ℝ) ^ ((2:ℝ) / 3) := by
-    have h := Real.rpow_le_rpow (by positivity : 0 ≤ (K : ℝ) ^ 3)
-      (by exact_mod_cast hK : (K : ℝ) ^ 3 ≤ n) (by norm_num : (0:ℝ) ≤ 2 / 3)
-    rw [← Real.rpow_natCast_mul (Nat.cast_nonneg _), show (↑(3 : ℕ) : ℝ) * (2 / 3) =
-      (↑(2 : ℕ) : ℝ) by norm_num, Real.rpow_natCast] at h
-    exact h
-  have hc' : ((exceptions A D n).ncard : ℝ) ≤ (A : ℝ) * (n : ℝ) ^ ((2:ℝ) / 3) :=
-    (show ((exceptions A D n).ncard : ℝ) ≤ (A : ℝ) * (K : ℝ)^2 by exact_mod_cast hc).trans
-      (mul_le_mul_of_nonneg_left hK' (by norm_num))
+  have hK' : (K : ℝ) ^ 2 * (log n) ^ 2 ≤ n := by
+    rw [← mul_pow]
+    exact (pow_le_pow_left₀ (by positivity) hK 2).trans (Real.sq_sqrt hn0.le).le
+  have hA : 2 * (A : ℝ) ≤ log n * (ε * log 2) :=
+    (div_le_iff₀ (by positivity : 0 < ε * log 2)).mp hl
+  have hc' : ((exceptions A D n).ncard : ℝ) ≤ (A : ℝ) * (K : ℝ) ^ 2 := by exact_mod_cast hc
   apply (div_le_iff₀ hpi).mpr
-  apply le_of_mul_le_mul_right _ hlog
+  apply le_of_mul_le_mul_right _ (pow_pos hlog 2)
   calc
-    _ ≤ (A : ℝ) * (n : ℝ) ^ ((2:ℝ) / 3) * (ε * log 2 / (2 * A) * (n : ℝ) ^ ((1:ℝ)/3)) :=
-      mul_le_mul hc' hl hlog.le (by positivity)
-    _ = ε * ((n : ℝ) * log 2 / 2) := by
-      have hpow : (n : ℝ) ^ ((2:ℝ)/3) * (n : ℝ) ^ ((1:ℝ)/3) = n := by
-        rw [← Real.rpow_add hn0]; norm_num
-      field_simp
-      linear_combination hpow
-    _ ≤ _ := by rw [mul_assoc ε]; exact mul_le_mul_of_nonneg_left hp hε.le
+    _ ≤ (A : ℝ) * ((K : ℝ) ^ 2 * log n ^ 2) := by
+      rw [← mul_assoc]
+      exact mul_le_mul_of_nonneg_right hc' (by positivity)
+    _ ≤ (A : ℝ) * (n : ℝ) := mul_le_mul_of_nonneg_left hK' (by positivity)
+    _ ≤ ε * ((n : ℝ) * log 2 / 2) * log n := by
+      linear_combination (n : ℝ) / 2 * hA
+    _ ≤ ε * ((n.primeCounting : ℝ) * log n) * log n :=
+      mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left hp hε.le) hlog.le
+    _ = _ := by ring
 
-
-
-private lemma small_order (N q j : ℕ) (hj : 0 < j) (h : q * j ≤ N)
-    (hq : N ^ 2 < q ^ 3) : j ^ 3 < N := by
-  by_contra! hn
-  have hlt : N ^ 3 < (q * j) ^ 3 := by
-    calc
-      N ^ 3 = N ^ 2 * N := by ring
-      _ ≤ N ^ 2 * j ^ 3 := Nat.mul_le_mul_left _ hn
-      _ < q ^ 3 * j ^ 3 := Nat.mul_lt_mul_of_pos_right hq (by positivity)
-      _ = (q * j) ^ 3 := (mul_pow q j 3).symm
-  exact (not_lt_of_ge (Nat.pow_le_pow_left h 3)) hlt
+private lemma small_order (N q j : ℕ) (h : q * j ≤ N)
+    (hq : Real.sqrt N * Real.log N < (q : ℝ)) : (j : ℝ) * Real.log N ≤ Real.sqrt N := by
+  by_cases hn : N = 0
+  · simp [hn]
+  apply le_of_mul_le_mul_left _ (Real.sqrt_pos.mpr (by positivity : (0 : ℝ) < N))
+  calc
+    Real.sqrt N * ((j : ℝ) * Real.log N) = Real.sqrt N * Real.log N * j := by ring
+    _ ≤ (q : ℝ) * j := mul_le_mul_of_nonneg_right hq.le (by positivity)
+    _ ≤ N := by exact_mod_cast h
+    _ = _ := (Real.mul_self_sqrt (by positivity)).symm
 
 theorem cover {a : ℤ} {d p N q : ℕ} {u : ZMod p} (hp : p.Prime)
     (hpN : p ≤ N) (hu : (d : ZMod p) * u = (a : ZMod p)) (hd : orderOf u ∣ p - 1)
-    (hdq : q ∣ (p - 1) / orderOf u) (hq : N ^ 2 < q ^ 3) :
+    (hdq : q ∣ (p - 1) / orderOf u) (hq : Real.sqrt N * Real.log N < (q : ℝ)) :
     p ∈ exceptions (a.natAbs ^ 2) (d ^ 2) N := by
   have hpm : 0 < p - 1 := by have := hp.two_le; omega
   have hj : 0 < orderOf u := Nat.pos_of_dvd_of_pos hd hpm
@@ -406,7 +403,8 @@ theorem cover {a : ℤ} {d p N q : ℕ} {u : ZMod p} (hp : p.Prime)
   have hmul : q * orderOf u ≤ N :=
     (Nat.mul_le_mul_right _ (Nat.le_of_dvd hpos hdq)).trans
       ((Nat.div_mul_cancel hd).le.trans ((Nat.sub_le p 1).trans hpN))
-  refine ⟨hpN, hp, orderOf u, hj, small_order _ _ _ hj hmul hq, ?_⟩
+  refine ⟨hpN, hp, orderOf u, hj, (Nat.le_of_dvd hpm hd).trans ((Nat.sub_le p 1).trans hpN),
+      small_order _ _ _ hmul hq, ?_⟩
   have sq : (a.natAbs : ZMod p) ^ 2 = (a : ZMod p) ^ 2 := by
     have h : (a.natAbs : ℤ) ^ 2 = a ^ 2 := by rw [Int.natCast_natAbs, sq_abs]
     simpa only [Int.cast_pow, Int.cast_natCast] using congrArg (fun t : ℤ => (t : ZMod p)) h
@@ -458,11 +456,11 @@ private theorem complete_tail : H2 → ∀ (c : ℤ) (b n m : ℕ),
   let M : Set ℕ := {p : ℕ | p.Prime ∧ p ≤ N ∧ p ≡ m [MOD n] ∧
       orderOf (g : ZMod p) ∣ p - 1 ∧
       (∀ q ≤ B + n, Nat.Prime q → ¬ q ∣ (p - 1) / orderOf (g : ZMod p)) ∧
-      ∃ q : ℕ, q.Prime ∧ B + n < q ∧ q ^ 3 ≤ N ^ 2 ∧ q ∣ (p - 1) / orderOf (g : ZMod p)}
+      ∃ q : ℕ, q.Prime ∧ B + n < q ∧ (q : ℝ) ≤ Real.sqrt N * Real.log N ∧ q ∣ (p - 1) / orderOf (g : ZMod p)}
   let S := ShortOrderProduct.exceptions (g.natAbs ^ 2) ((1 : ℕ) ^ 2) N
   have cover : A ⊆ M ∪ S := by
     rintro p ⟨hp', hpN, hm', hd', screen, q, hq, hBq, hdiv⟩
-    by_cases small : q ^ 3 ≤ N ^ 2
+    by_cases small : (q : ℝ) ≤ Real.sqrt N * Real.log N
     · exact Or.inl ⟨hp', hpN, hm', hd', screen, q, hq, hBq, small, hdiv⟩
     exact Or.inr (ShortOrderProduct.cover (a := g) (d := 1) hp' hpN
       (by simp) hd' hdiv (lt_of_not_ge small))

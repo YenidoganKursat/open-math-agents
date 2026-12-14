@@ -4,7 +4,7 @@ import OMAReductions.R_oeis_a377178_R1
 # Two ranges for the residual index of 9/2
 
 For an order j at a prime p ≤ N, a residual prime q satisfies qj ≤ N.
-Thus q³ > N² implies j³ < N. Raising the congruence 2u = 9 to
+Thus q > √N log N implies j log N ≤ √N. Raising the congruence 2u = 9 to
 the power j yields the short-product obstruction p ∣ 9ʲ − 2ʲ.
 Only the complementary range retains a splitting condition.
 -/
@@ -18,25 +18,25 @@ def H1 : Prop :=
   ∀ ε : ℝ, 0 < ε → ∃ B₀ : ℕ, ∀ B ≥ B₀, ∀ᶠ N : ℕ in atTop,
     (Set.ncard {p : ℕ | p ≤ N ∧ p.Prime ∧ ∃ u : ZMod p,
       2 * u = ((9 : ℤ) : ZMod p) ∧ orderOf u ∣ p - 1 ∧
-      ∃ q : ℕ, q.Prime ∧ B < q ∧ q ^ 3 ≤ N ^ 2 ∧ q ∣ (p - 1) / orderOf u} : ℝ) /
+      ∃ q : ℕ, q.Prime ∧ B < q ∧ (q : ℝ) ≤ Real.sqrt N * Real.log N ∧ q ∣ (p - 1) / orderOf u} : ℝ) /
     (Nat.primeCounting N : ℝ) ≤ ε
 
 /-- Primes dividing a short product of explicit differences of powers. -/
 def H2 : Prop :=
   ∀ ε : ℝ, 0 < ε → ∀ᶠ N : ℕ in atTop,
-    (Set.ncard {p : ℕ | p ≤ N ∧ p.Prime ∧ ∃ j : ℕ, 0 < j ∧ j ^ 3 < N ∧
+    (Set.ncard {p : ℕ | p ≤ N ∧ p.Prime ∧ ∃ j : ℕ, 0 < j ∧ j ≤ N ∧ (j : ℝ) * Real.log N ≤ Real.sqrt N ∧
       (9 : ZMod p) ^ j = (2 : ZMod p) ^ j} : ℝ) / (Nat.primeCounting N : ℝ) ≤ ε
 
-private lemma small_order (N q j : ℕ) (hj : 0 < j) (h : q * j ≤ N)
-    (hq : N ^ 2 < q ^ 3) : j ^ 3 < N := by
-  by_contra! hn
-  have hlt : N ^ 3 < (q * j) ^ 3 := by
-    calc
-      N ^ 3 = N ^ 2 * N := by ring
-      _ ≤ N ^ 2 * j ^ 3 := Nat.mul_le_mul_left _ hn
-      _ < q ^ 3 * j ^ 3 := Nat.mul_lt_mul_of_pos_right hq (by positivity)
-      _ = (q * j) ^ 3 := (mul_pow q j 3).symm
-  exact (not_lt_of_ge (Nat.pow_le_pow_left h 3)) hlt
+private lemma small_order (N q j : ℕ) (h : q * j ≤ N)
+    (hq : Real.sqrt N * Real.log N < (q : ℝ)) : (j : ℝ) * Real.log N ≤ Real.sqrt N := by
+  by_cases hn : N = 0
+  · simp [hn]
+  apply le_of_mul_le_mul_left _ (Real.sqrt_pos.mpr (by positivity : (0 : ℝ) < N))
+  calc
+    Real.sqrt N * ((j : ℝ) * Real.log N) = Real.sqrt N * Real.log N * j := by ring
+    _ ≤ (q : ℝ) * j := mul_le_mul_of_nonneg_right hq.le (by positivity)
+    _ ≤ N := by exact_mod_cast h
+    _ = _ := (Real.mul_self_sqrt (by positivity)).symm
 
 theorem main : H1 → H2 → OMA.R_oeis_a377178_R1.H2 := by
   intro medium short ε hε
@@ -48,12 +48,12 @@ theorem main : H1 → H2 → OMA.R_oeis_a377178_R1.H2 := by
       ∃ q : ℕ, q.Prime ∧ B < q ∧ q ∣ (p - 1) / orderOf u}
   let M : Set ℕ := {p | p ≤ N ∧ p.Prime ∧ ∃ u : ZMod p,
       2 * u = ((9 : ℤ) : ZMod p) ∧ orderOf u ∣ p - 1 ∧
-      ∃ q : ℕ, q.Prime ∧ B < q ∧ q ^ 3 ≤ N ^ 2 ∧ q ∣ (p - 1) / orderOf u}
-  let S : Set ℕ := {p | p ≤ N ∧ p.Prime ∧ ∃ j : ℕ, 0 < j ∧ j ^ 3 < N ∧
+      ∃ q : ℕ, q.Prime ∧ B < q ∧ (q : ℝ) ≤ Real.sqrt N * Real.log N ∧ q ∣ (p - 1) / orderOf u}
+  let S : Set ℕ := {p | p ≤ N ∧ p.Prime ∧ ∃ j : ℕ, 0 < j ∧ j ≤ N ∧ (j : ℝ) * Real.log N ≤ Real.sqrt N ∧
       (9 : ZMod p) ^ j = (2 : ZMod p) ^ j}
   have cover : A ⊆ M ∪ S := by
     rintro p ⟨hpN, hp, u, hu, hd, q, hq, hbq, hdq⟩
-    by_cases hsmall : q ^ 3 ≤ N ^ 2
+    by_cases hsmall : (q : ℝ) ≤ Real.sqrt N * Real.log N
     · exact Or.inl ⟨hpN, hp, u, hu, hd, q, hq, hbq, hsmall, hdq⟩
     have he := Nat.div_mul_cancel hd
     have hpm : 0 < p - 1 := by have := hp.two_le; omega
@@ -62,7 +62,8 @@ theorem main : H1 → H2 → OMA.R_oeis_a377178_R1.H2 := by
     have hmul : q * orderOf u ≤ N :=
       (Nat.mul_le_mul_right _ (Nat.le_of_dvd hpos hdq)).trans
         (he.le.trans ((Nat.sub_le p 1).trans hpN))
-    refine Or.inr ⟨hpN, hp, orderOf u, hj, small_order _ _ _ hj hmul (lt_of_not_ge hsmall), ?_⟩
+    refine Or.inr ⟨hpN, hp, orderOf u, hj, (Nat.le_of_dvd hpm hd).trans ((Nat.sub_le p 1).trans hpN),
+      small_order _ _ _ hmul (lt_of_not_ge hsmall), ?_⟩
     push_cast at hu
     rw [← hu, mul_pow, pow_orderOf_eq_one, mul_one]
   have fin : (M ∪ S).Finite := (Set.finite_le_nat N).subset fun _ h =>
