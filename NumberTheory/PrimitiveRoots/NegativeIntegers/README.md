@@ -8,6 +8,10 @@
 
 The density calculation uses the Artin library and its number-field results. See the [package instructions](../../../#reproduction).
 
+## Registry submission
+
+[Reduction](https://github.com/lefttosolve2/open-math-agents/blob/8858354de28d7213671546c8279cc77b51c69b7e/reductions/oeis-a120629.R1.lean) in [PR #289653](https://github.com/lefttosolve2/open-math-agents/pull/289653). This registered implication has two open hypotheses. The complete external-library argument is linked separately above.
+
 ## Problem
 
 Why is Artin’s constant the density for the negative bases selected by OEIS A120629?
